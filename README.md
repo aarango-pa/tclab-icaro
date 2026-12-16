@@ -1,42 +1,95 @@
-# TCLab ICARO – Temperature Control Lab Arduino Shield
+# TCLAB-2 ICARO: guía de la planta, firmware base y ejemplos en Python
 
-Arduino UNO shield for **system identification and temperature control** experiments, designed from scratch in **KiCad** for the **ICARO research group** at Politécnico Colombiano Jaime Isaza Cadavid.
+![TCLAB-2 ICARO](docs/fotos/tclab-angle.jpg)
 
-Based on the *TCLAB-2* specification by Jairo Espinosa (Universidad Nacional de Colombia), inspired by the original TCLab from BYU / APMonitor.
+> **English summary.** Arduino UNO shield for system identification and temperature control
+> (TCLab-style), designed from scratch in **KiCad** and manufactured at **JLCPCB** (batch of 20 boards,
+> hand-assembled) for the ICARO research group at Politécnico Colombiano Jaime Isaza Cadavid.
+> Two TIP41C transistors act as PWM-driven heaters, three LM35 sensors measure temperature, and an LM358
+> reads 1 Ω current shunts. This repository includes the firmware, a minimal Python library, test sketches
+> and examples (open-loop step, ON/OFF, PI control and model identification). The documentation below is in Spanish.
 
-![Top view](tclab-top.jpg)
+Guía para conocer, armar, verificar y programar la planta **TCLAB-2 ICARO**, una placa tipo
+[TCLab](https://apmonitor.com/pdc/index.php/Main/ArduinoTemperatureControl) (Temperature Control Lab) que se
+monta como *shield* sobre un Arduino Uno. Se usa para **identificación de sistemas y control de
+temperatura**. La placa solo mide y actúa; el algoritmo de control vive en tu programa del PC (Python).
 
-## ⚙️ Features
-- **2 heaters:** TIP41C power transistors driven by PWM (they act as switch and heat source)
-- **3 temperature sensors:** LM35 (heater 1, heater 2 and ambient)
-- **Current sensing:** 1 Ω shunt per heater + LM358 dual op-amp
-- **Power:** external 12 V input for the heaters, Arduino powered by USB (common GND)
-- **Indicators:** power and heater LEDs
-- **Arduino UNO shield format**, with heatsinks on both transistors
+> [!CAUTION]
+> **Alimenta la placa con la polaridad correcta: no tiene ninguna protección contra polaridad invertida.**
+> Conecta el **positivo (+12 V)** al pin de **J3 que está junto al capacitor C1** (pin 1, pad cuadrado) y el
+> **negativo (GND)** al otro. Si los inviertes, puedes destruir el capacitor, el LM358 y los transistores.
+> **Mide la fuente con el multímetro antes de conectar** y marca los cables (rojo = +12 V, negro = GND).
+> Usa siempre **12 V exactos**. Más en [docs/02_seguridad.md](docs/02_seguridad.md).
 
-## 📌 Pin mapping
-| Signal | Arduino pin |
+## Inicio rápido
+
+1. **Lee la seguridad:** [docs/02_seguridad.md](docs/02_seguridad.md) (polaridad, shunts de ≥ 1/2 W, calor).
+2. **Sube el firmware:** instala el [Arduino IDE](https://www.arduino.cc/en/software) (para el UNO R4 WiFi,
+   el paquete *Arduino UNO R4 Boards*). Abre `firmware/TCLAB2_firmware/TCLAB2_firmware.ino`, elige placa y
+   puerto, y pulsa **Subir**. En el Monitor Serie (115200, *Nueva línea*), `VER` debe responder
+   `TCLab Firmware 1.5.1 ...`. **Cierra el Monitor Serie** antes de usar Python.
+3. **Verifica la placa:** [docs/03_verificacion.md](docs/03_verificacion.md) (pruebas 1, 2 y 3).
+4. **Instala Python:** `python -m pip install -r python/requirements.txt`
+5. **Prueba el primer ejemplo:** desde `python/ejemplos`, `python 01_leer_sensores.py`.
+
+Con eso ya puedes escribir tu propio código:
+
+```python
+import sys; sys.path.insert(0, "python")        # o copia tclab2.py junto a tu script
+from tclab2 import TCLab2
+
+with TCLab2() as lab:
+    lab.Q1 = 30                                    # calentador 1 al 30 %
+    for t in lab.clock(60, 1.0):
+        print(t, lab.T1, lab.T3)
+```
+
+## Contenido
+
+| Carpeta | Qué hay |
 |---|---|
-| Heater 1 (PWM) | D5 |
-| Heater 2 (PWM) | D3 |
-| Current heater 1 | A2 |
-| Current heater 2 | A3 |
-| LM35 sensors | A0, A1, A4 |
-| Indicator LED | D9 |
+| [`docs/`](docs) | 1. La planta · 2. Seguridad · 3. Verificación · 4. Referencia de comandos y librería · 5. Solución de problemas |
+| [`firmware/TCLAB2_firmware`](firmware/TCLAB2_firmware/TCLAB2_firmware.ino) | Firmware base: recibe comandos por serie, mueve los calentadores y lee sensores |
+| [`pruebas/`](pruebas) | Sketches y programa de verificación de la placa |
+| [`python/tclab2.py`](python/tclab2.py) | Librería mínima para controlar la planta desde Python |
+| [`python/ejemplos/`](python/ejemplos) | Leer sensores, escalón en lazo abierto, ON/OFF, PI, identificación de modelo |
 
-## 🛠️ Design & manufacturing
-- Schematic and PCB layout in **KiCad** (DRC: 0 errors, 0 warnings)
-- Manufactured by **JLCPCB** (batch of 20 boards), assembled by hand
+## Nomenclatura (la misma en todo el repositorio)
 
-![Angle view](tclab-angle.jpg)
-![Headers detail](tclab-pins.jpg)
+| | Pin del calentador | Sensor | Corriente |
+|---|---|---|---|
+| **Calentador 1** | **D3** | **Sensor 1** = A4 | **I1** = A3 |
+| **Calentador 2** | **D5** | **Sensor 2** = A1 | **I2** = A2 |
+| **Sensor 3** (ambiente) | | A0 | |
 
-## 🔄 Next revision
-- Add reverse-polarity protection (1N5819 Schottky diode) on the 12 V input
-- Add +/− polarity marking on the power connector silkscreen
+Cada sensor está pegado al transistor de su calentador. Detalles en
+[docs/01_la_planta.md](docs/01_la_planta.md).
 
-## 🙏 Credits
-Firmware based on the course material by Prof. Mauricio Velásquez Montoya (Politécnico Colombiano Jaime Isaza Cadavid), adapted for Arduino UNO R4 WiFi.
+## Flujo de trabajo sugerido
 
----
-*Code and KiCad files coming soon.*
+1. Verifica la placa (pruebas 1 a 3).
+2. Un **escalón en lazo abierto** con potencia baja (`02_escalon_lazo_abierto.py`).
+3. **Identifica** un modelo de primer orden con retardo (`05_identificar_modelo.py`).
+4. **Diseña** tu controlador con ese modelo y pruébalo en la planta (`04_control_PI.py` como base).
+
+Mantén `P` (límite de PWM) y la fuente de 12 V iguales entre experimentos que quieras comparar.
+
+## Fotos
+
+| Vista superior | Detalle de headers |
+|---|---|
+| ![Vista superior](docs/fotos/tclab-top.jpg) | ![Headers](docs/fotos/tclab-pins.jpg) |
+
+## Créditos
+
+- **TCLab**: Temperature Control Lab, de John Hedengren y colaboradores (BYU / APMonitor).
+- **TCLAB-2**: documento de Jairo Espinosa, Universidad Nacional de Colombia, Facultad de Minas (v0.3, 2020).
+- **Firmware base**: Jeffrey Kantor, Bill Tubbs y John Hedengren (2019); modificado por Sergio Andrés
+  Castaño Giraldo para TCLAB_CAE 2022; adaptado a la placa TCLAB-2 ICARO.
+- **Material del curso y firmware original**: Prof. Mauricio Velásquez Montoya, Politécnico Colombiano
+  Jaime Isaza Cadavid.
+- **Placa TCLAB-2 ICARO**: diseñada y fabricada por Alejandro Arango Patiño, Politécnico Colombiano Jaime Isaza Cadavid.
+
+## Licencia
+
+MIT (ver [LICENSE](LICENSE)). El firmware base conserva los créditos de sus autores originales.
